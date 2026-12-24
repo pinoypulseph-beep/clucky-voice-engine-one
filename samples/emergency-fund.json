@@ -1,0 +1,12 @@
+{
+  "title": "Emergency Fund",
+  "background": "kitchen",
+  "captions": true,
+  "highlight": true,
+  "engine": "voxcpm2",
+  "lines": [
+    {"speaker":"clucky","text":"Emergency fund 'yan, honey!","mood":"scared","gesture":"panic","react":"hips","strength":1,"duration":2.8,"pause":0.35,"voiceMode":"ai"},
+    {"speaker":"mrs","text":"Emergency din ang grocery!","mood":"angry","gesture":"hips","react":"faint","strength":1,"duration":2.5,"pause":0.35,"voiceMode":"ai"},
+    {"speaker":"jr","text":"Mommy, commission ko?","mood":"smug","gesture":"point","react":"facepalm","strength":1,"duration":2,"pause":0.35,"voiceMode":"ai"}
+  ]
+}

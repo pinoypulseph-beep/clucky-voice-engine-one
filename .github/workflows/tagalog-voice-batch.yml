@@ -1,0 +1,56 @@
+name: Clucky — VoxCPM2 voice batch
+on:
+  workflow_dispatch:
+    inputs:
+      public_ok:
+        description: "I understand this PUBLIC runner's inputs and artifacts may be visible; no personal/private scripts"
+        type: boolean
+        default: false
+        required: true
+      project_json:
+        description: "Paste a Clucky project JSON (1–15 short lines), or leave blank for Emergency Fund"
+        type: string
+        required: false
+        default: ""
+permissions:
+  contents: read
+jobs:
+  voice-batch:
+    # No private-repo minutes or paid larger runners by default.
+    if: ${{ !github.event.repository.private && inputs.public_ok }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CLUCKY_VOX_DEVICE: cpu
+      PIP_NO_CACHE_DIR: "1"
+      OMP_NUM_THREADS: "4"
+      MKL_NUM_THREADS: "4"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install FFmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Select project
+        env:
+          PROJECT_JSON: ${{ inputs.project_json }}
+        run: |
+          python - <<'PY'
+          import os, json, pathlib
+          raw = os.environ.get("PROJECT_JSON", "").strip()
+          source = json.loads(raw) if raw else json.loads(pathlib.Path("samples/emergency-fund.json").read_text())
+          if not isinstance(source, dict) or not isinstance(source.get("lines"), list) or not 1 <= len(source["lines"]) <= 15:
+              raise SystemExit("Provide a project with 1–15 lines.")
+          pathlib.Path("batch-input.json").write_text(json.dumps(source, ensure_ascii=False), encoding="utf-8")
+          PY
+      - name: Install and verify real VoxCPM2 (CPU)
+        run: python setup_voices.py
+      - name: Generate dialogue files
+        run: python batch_voxcpm.py --project batch-input.json --output voice-output
+      - uses: actions/upload-artifact@v4
+        with:
+          name: clucky-taglish-voices
+          path: voice-output/
+          if-no-files-found: error
+          retention-days: 7

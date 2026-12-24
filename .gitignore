@@ -1,0 +1,6 @@
+.venv-vox/
+.voice-cache/
+__pycache__/
+*.pyc
+batch-input.json
+voice-output/
