@@ -1,0 +1,56 @@
+name: Clucky — voice quality check
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/voice-quality-check.yml
+permissions:
+  contents: read
+  actions: read
+jobs:
+  check-sample:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      OMP_NUM_THREADS: "4"
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: clucky-taglish-voices
+          run-id: 51673304377
+          github-token: ${{ github.token }}
+          path: voice-output
+      - name: Install multilingual speech recognition
+        run: python -m pip install --disable-pip-version-check "faster-whisper==1.2.1"
+      - name: Independently transcribe the actual synthesized clips
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from faster_whisper import WhisperModel
+          expected = {
+              "01-clucky.wav": "Emergency fund 'yan, honey!",
+              "02-mrs.wav": "Emergency din ang grocery!",
+              "03-jr.wav": "Mommy, commission ko?",
+          }
+          model = WhisperModel("small", device="cpu", compute_type="int8", cpu_threads=4)
+          result = []
+          for name, target in expected.items():
+              item = {"file": name, "expected": target}
+              for mode, lang in [("tagalog", "tl"), ("auto", None)]:
+                  segments, info = model.transcribe(str(Path("voice-output") / name), language=lang, beam_size=5, vad_filter=False, condition_on_previous_text=False, temperature=0)
+                  segs = list(segments)
+                  item[mode] = {"text": " ".join(s.text.strip() for s in segs), "language": info.language, "language_probability": info.language_probability, "segments": [{"text": s.text, "avg_logprob": s.avg_logprob, "no_speech_prob": s.no_speech_prob} for s in segs]}
+              result.append(item)
+          print("CLUCKY_QA_RESULT=" + json.dumps(result, ensure_ascii=False))
+          Path("voice-quality.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voice-quality-check
+          path: voice-quality.json
+          retention-days: 7
