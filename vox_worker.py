@@ -24,11 +24,18 @@ def load_model(allow_download=False):
                                   optimize=False, load_denoiser=False)
 
 def generate(model, text, control, seed, out, reference=None):
+    import random
     import numpy as np
     import soundfile as sf
+    import torch
+    # VoxCPM 2.0.3 has no seed keyword in its public generation API.
+    # Seed the underlying RNGs instead; exact reproducibility may vary by device.
+    random.seed(int(seed))
+    np.random.seed(int(seed) % (2**32))
+    torch.manual_seed(int(seed))
     instruction = control.replace("(", " ").replace(")", " ").replace("（", " ").replace("）", " ")
     kwargs = dict(text=f"({instruction}){text}", cfg_value=2.0,
-                  inference_timesteps=10, seed=int(seed), normalize=False, denoise=False)
+                  inference_timesteps=10, normalize=False, denoise=False)
     if reference:
         kwargs["reference_wav_path"] = str(reference)
     wav = np.asarray(model.generate(**kwargs), dtype=np.float32).reshape(-1)
