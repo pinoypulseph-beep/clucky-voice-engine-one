@@ -29,7 +29,8 @@ jobs:
       - name: Independently transcribe the actual synthesized clips
         run: |
           python - <<'PY'
-          import json
+          import json, wave
+          import numpy as np
           from pathlib import Path
           from faster_whisper import WhisperModel
           expected = {
@@ -41,8 +42,16 @@ jobs:
           result = []
           for name, target in expected.items():
               item = {"file": name, "expected": target}
+              with wave.open(str(Path("voice-output") / name), "rb") as wav:
+                  assert wav.getnchannels() == 1 and wav.getsampwidth() == 2
+                  rate = wav.getframerate()
+                  pcm = np.frombuffer(wav.readframes(wav.getnframes()), dtype='<i2').astype(np.float32) / 32768
+              # Decode known WAVs directly to avoid incompatible PyAV API.
+              source_time = np.arange(len(pcm)) / rate
+              target_time = np.arange(round(len(pcm) * 16000 / rate)) / 16000
+              speech = np.interp(target_time, source_time, pcm).astype(np.float32)
               for mode, lang in [("tagalog", "tl"), ("auto", None)]:
-                  segments, info = model.transcribe(str(Path("voice-output") / name), language=lang, beam_size=5, vad_filter=False, condition_on_previous_text=False, temperature=0)
+                  segments, info = model.transcribe(speech, language=lang, beam_size=5, vad_filter=False, condition_on_previous_text=False, temperature=0)
                   segs = list(segments)
                   item[mode] = {"text": " ".join(s.text.strip() for s in segs), "language": info.language, "language_probability": info.language_probability, "segments": [{"text": s.text, "avg_logprob": s.avg_logprob, "no_speech_prob": s.no_speech_prob} for s in segs]}
               result.append(item)
