@@ -1,0 +1,35 @@
+name: Clucky — Wi-Fi fixed-cast episode
+on:
+  push:
+    branches: [wifi-locked-cast]
+    paths: ['jobs/wifi-approved.json']
+permissions:
+  contents: read
+jobs:
+  locked-cast:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CLUCKY_VOX_DEVICE: cpu
+      PIP_NO_CACHE_DIR: "1"
+      OMP_NUM_THREADS: "4"
+      MKL_NUM_THREADS: "4"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install FFmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Install and verify VoxCPM2
+        run: python setup_voices.py
+      - name: Generate episode from locked family references
+        run: .venv-vox/bin/python locked_wifi_batch.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wifi-fixed-cast-voices
+          path: voice-output/
+          if-no-files-found: warn
+          retention-days: 7
